@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environment
+.venv/
+venv/
+
+# Secrets and local config
+.env
+
+# Local data — real documents and indexes never go to GitHub
+data/private/
+*.pdf
+chroma_db/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
