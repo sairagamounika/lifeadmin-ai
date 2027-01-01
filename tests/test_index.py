@@ -12,7 +12,16 @@ class FakeEmbedder:
     dimension = 3
 
     def embed(self, texts):
-        return [[1.0, 0.0, 0.0] for _ in texts]
+        vectors = []
+        for text in texts:
+            lowered = text.lower()
+            if "rent" in lowered:
+                vectors.append([1.0, 0.0, 0.0])
+            elif "deposit" in lowered:
+                vectors.append([0.0, 1.0, 0.0])
+            else:
+                vectors.append([0.0, 0.0, 1.0])
+        return vectors
 
 
 def chunk(index, page=1):
@@ -48,6 +57,32 @@ class ChunkIndexTests(unittest.TestCase):
         self.assertEqual(self.index.add_chunks([]), 0)
         self.assertEqual(self.index.count(), 0)
 
+    def test_search_returns_closest_chunk_first(self):
+        self.index.add_chunks(
+            [
+                Chunk("doc", 1, 0, "monthly rent is due"),
+                Chunk("doc", 2, 1, "security deposit held"),
+            ]
+        )
+        hits = self.index.search("rent question", top_k=1)
+        self.assertEqual(hits[0].page_number, 1)
+        self.assertAlmostEqual(hits[0].similarity, 1.0)
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_search_filters_by_document(self):
+        self.index.add_chunks(
+            [
+                Chunk("doc-a", 1, 0, "rent terms"),
+                Chunk("doc-b", 1, 0, "rent terms"),
+            ]
+        )
+        hits = self.index.search("rent", top_k=4, document_id="doc-b")
+        self.assertEqual([hit.document_id for hit in hits], ["doc-b"])
+
+    def test_search_rejects_invalid_input(self):
+        with self.assertRaises(ValueError):
+            self.index.search("   ")
+        with self.assertRaises(ValueError):
+            self.index.search("rent", top_k=0)
+
+    if __name__ == "__main__":
+        unittest.main()
