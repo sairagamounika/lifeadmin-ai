@@ -1,6 +1,7 @@
 """Persistent vector index for document chunks."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import chromadb
@@ -9,6 +10,17 @@ from lifeadmin.chunking import Chunk
 from lifeadmin.embeddings import Embedder
 
 COLLECTION_NAME = "document_chunks"
+
+
+@dataclass(frozen=True)
+class RetrievedChunk:
+    """One search result with its source and similarity score."""
+
+    text: str
+    document_id: str
+    page_number: int
+    chunk_index: int
+    similarity: float
 
 
 class ChunkIndex:
@@ -44,6 +56,38 @@ class ChunkIndex:
 
     def count(self) -> int:
         return self._collection.count()
+
+    def search(
+        self,
+        question: str,
+        top_k: int = 4,
+        document_id: str | None = None,
+    ) -> list[RetrievedChunk]:
+        if not question.strip():
+            raise ValueError("question must not be empty")
+        if top_k <= 0:
+            raise ValueError("top_k must be positive")
+        vector = self._embedder.embed([question])[0]
+        result = self._collection.query(
+            query_embeddings=[vector],
+            n_results=top_k,
+            where={"document_id": document_id} if document_id else None,
+        )
+        return [
+            RetrievedChunk(
+                text=text,
+                document_id=metadata["document_id"],
+                page_number=metadata["page_number"],
+                chunk_index=metadata["chunk_index"],
+                similarity=1.0 - distance,
+            )
+            for text, metadata, distance in zip(
+                result["documents"][0],
+                result["metadatas"][0],
+                result["distances"][0],
+                strict=True,
+            )
+        ]
 
     def close(self) -> None:
         self._client.close()
